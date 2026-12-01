@@ -210,21 +210,26 @@ namespace siren
         // and shared; each Item adds a transform and per-instance material choices.
         // SCENE_DYNAMIC: the object may move. Static objects are cheaper, but nothing in M1
         // needs that yet.
+        // bUseMeshMat = false: don't let Ogre look the materials up itself. It would log a
+        // "Can't assign material" error for each one that isn't loaded; we pick them below.
         Ogre::Item *item = mSceneManager->createItem(
-            meshName, Ogre::ResourceGroupManager::AUTODETECT_RESOURCE_GROUP_NAME, Ogre::SCENE_DYNAMIC );
+            meshName, Ogre::ResourceGroupManager::AUTODETECT_RESOURCE_GROUP_NAME, Ogre::SCENE_DYNAMIC,
+            false );
 
-        // Each submesh names a material. Use the fallback for any that isn't loaded.
+        // Each submesh names a material. Use it if it's loaded, otherwise the fallback.
         Ogre::HlmsManager *hlmsManager = mRoot->getHlmsManager();
         size_t fallbackCount = 0;
         for( size_t i = 0; i < item->getNumSubItems(); ++i )
         {
             Ogre::SubItem *subItem = item->getSubItem( i );
             const Ogre::String &wanted = subItem->getSubMesh()->getMaterialName();
-            if( !hlmsManager->getDatablockNoDefault( wanted ) )
+            Ogre::HlmsDatablock *material = hlmsManager->getDatablockNoDefault( wanted );
+            if( !material )
             {
-                subItem->setDatablock( hlmsManager->getDatablock( kDefaultMaterial ) );
+                material = hlmsManager->getDatablock( kDefaultMaterial );
                 ++fallbackCount;
             }
+            subItem->setDatablock( material );
         }
 
         Ogre::SceneNode *node = mSceneManager->getRootSceneNode( Ogre::SCENE_DYNAMIC )
