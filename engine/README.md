@@ -13,6 +13,7 @@ engine.run( [&]( float dt ) {
 ```
 
 - `Engine`: creates everything in its constructor, tears it down in its destructor. `run()` loops until the window closes, Esc is pressed or `requestQuit()` is called. F1 toggles the debug panel (FPS, frame time, gamepad).
+- `addAssetFolder(path)` / `spawnMesh("crate.mesh", x, y, z)`: load a mesh made by siren-import and place it in the world.
 - `Input`: keyboard, mouse and first gamepad, refreshed each frame from SDL3 events. `isKeyDown` = held, `wasKeyPressed` = went down this frame.
 
 ## Files
@@ -32,8 +33,16 @@ engine.run( [&]( float dt ) {
 - **Single-threaded, variable timestep.** The fixed-step update loop from the spec comes with gameplay (M2).
 - **Minimised window skips rendering** (a 0x0 swapchain is invalid in Vulkan).
 
+## Decisions (M1)
+
+- **HLMS PBS for every 3D mesh.** Metallic/roughness PBR, the same model Blender, Substance and Unreal use, so material values carry over between tools.
+- **Fallback material `Siren/Default`.** A plain grey non-metal. Any submesh whose material isn't loaded uses it instead of Ogre's default white, and the log says how many did.
+- **Lighting:** one directional sun (power PI, as in Ogre-Next's samples) plus hemisphere ambient (cool sky above, warm ground below). No shadows yet: they need a shadow node in the compositor.
+- **One resource group.** Every asset folder goes in Ogre's default group, so meshes are found by file name. Fine until two folders have files with the same name.
+
 ## Known limitations
 
 - ImGui clip rectangles are ignored, so content can spill out of a scrolled window.
 - ImGui uses the legacy font-atlas path (one texture, built once), not ImGui 1.92's dynamic textures.
+- No shadows, no environment map and no imported materials yet (M1 PR 2b).
 - Hlms shader templates are read from your Ogre-Next checkout (`SIREN_OGRE_MEDIA_DIR`), so the exe only runs on the machine that built it. Copying media next to the exe comes with the resource manager.

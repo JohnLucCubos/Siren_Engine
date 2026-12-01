@@ -48,6 +48,14 @@ namespace siren
         void run( const FrameCallback &onFrame );
         void requestQuit() { mQuit = true; }
 
+        /// Adds a folder of assets (.mesh files for now) that spawnMesh() can load from.
+        void addAssetFolder( const std::string &path );
+
+        /// Loads a mesh from an asset folder (e.g. "crate.mesh") and places it in the world.
+        /// Submeshes whose material isn't loaded yet are drawn with a plain grey PBR material.
+        /// Throws if the mesh can't be found or read.
+        void spawnMesh( const std::string &meshName, float x = 0.0f, float y = 0.0f, float z = 0.0f );
+
         Input       &input() { return mInput; }
         const Input &input() const { return mInput; }
 
@@ -55,6 +63,7 @@ namespace siren
         void initSdl();
         void initOgre();
         void registerHlms();
+        void initScene();
         void initImGui();
         void pollEvents();
         void drawDebugPanel( float dt );

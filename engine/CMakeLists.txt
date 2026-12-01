@@ -14,7 +14,7 @@ target_include_directories(siren_engine PUBLIC include PRIVATE src)
 # Ogre-Next stays PRIVATE: games talk to Siren, not to Ogre, for now.
 target_link_libraries(siren_engine
     PUBLIC  SDL3::SDL3 imgui::imgui spdlog::spdlog
-    PRIVATE OgreNext::Main OgreNext::HlmsUnlit)
+    PRIVATE OgreNext::Main OgreNext::HlmsUnlit OgreNext::HlmsPbs)
 
 # Where the Hlms shader templates live, and which Vulkan plugin DLL to load at runtime.
 target_compile_definitions(siren_engine PRIVATE

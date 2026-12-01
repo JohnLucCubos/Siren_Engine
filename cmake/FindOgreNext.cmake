@@ -13,6 +13,7 @@
 # Defines:
 #   OgreNext::Main        imported shared library (OgreMain)
 #   OgreNext::HlmsUnlit   imported shared library (unlit material system, used by ImGui)
+#   OgreNext::HlmsPbs     imported shared library (PBR material system, used for 3D meshes)
 #   OgreNext_VULKAN_DLL_DEBUG / _RELEASE   Vulkan render system plugin DLL (loaded at runtime)
 #   OgreNext_MEDIA_DIR    folder that holds the Hlms shader templates
 #   OgreNext_MESHTOOL     OgreMeshTool.exe (turns .mesh.xml into binary .mesh), if it was built
@@ -69,6 +70,9 @@ if(OgreNext_INCLUDE_DIR)
     _siren_find_ogre_lib(HlmsUnlit OgreHlmsUnlit OgreNextHlmsUnlit)
     set_property(TARGET OgreNext::HlmsUnlit APPEND PROPERTY INTERFACE_INCLUDE_DIRECTORIES
         "${OgreNext_INCLUDE_DIR}/Hlms/Unlit" "${OgreNext_INCLUDE_DIR}/Hlms/Common")
+    _siren_find_ogre_lib(HlmsPbs OgreHlmsPbs OgreNextHlmsPbs)
+    set_property(TARGET OgreNext::HlmsPbs APPEND PROPERTY INTERFACE_INCLUDE_DIRECTORIES
+        "${OgreNext_INCLUDE_DIR}/Hlms/Pbs" "${OgreNext_INCLUDE_DIR}/Hlms/Common")
 
     find_file(OgreNext_VULKAN_DLL_DEBUG NAMES RenderSystem_Vulkan_d.dll
         PATHS "${_ogre_sdk}/bin/Debug" NO_DEFAULT_PATH)
