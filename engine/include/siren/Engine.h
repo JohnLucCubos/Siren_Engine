@@ -18,6 +18,7 @@ namespace Ogre
 
 namespace siren
 {
+    class FreeCamera;
     class ImGuiRenderer;
 
     struct EngineConfig
@@ -26,6 +27,8 @@ namespace siren
         int         width = 1280;
         int         height = 720;
         bool        vsync = true;
+        /// Debug fly camera (right mouse + WASD). Games will turn it off once they own the camera.
+        bool        freeCamera = true;
     };
 
     /// Owns the window, the Ogre-Next renderer (Vulkan), ImGui and input, and runs the main loop.
@@ -82,5 +85,6 @@ namespace siren
         Ogre::SceneManager  *mSceneManager = nullptr;
         Ogre::Camera        *mCamera = nullptr;
         std::unique_ptr<ImGuiRenderer> mImGuiRenderer;
+        std::unique_ptr<FreeCamera>    mFreeCamera;
     };
 }  // namespace siren

@@ -5,6 +5,8 @@ add_library(siren_engine STATIC
     src/Input.cpp
     src/ImGuiRenderer.h
     src/ImGuiRenderer.cpp
+    src/FreeCamera.h
+    src/FreeCamera.cpp
 )
 add_library(Siren::Engine ALIAS siren_engine)
 
