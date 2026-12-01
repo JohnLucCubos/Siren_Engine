@@ -2,6 +2,7 @@
   "name": "siren-engine",
   "version-string": "0.0.1",
   "description": "Siren game engine (Ogre-Next is built separately, not from vcpkg)",
+  "builtin-baseline": "9eec002df1cd109f8f104cd966a763daf9751489",
   "dependencies": [
     "sdl3",
     "spdlog",
