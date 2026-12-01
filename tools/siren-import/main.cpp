@@ -20,6 +20,12 @@
 #include <filesystem>
 #include <string>
 
+#ifdef _WIN32
+#    define WIN32_LEAN_AND_MEAN
+#    define NOMINMAX
+#    include <windows.h>
+#endif
+
 namespace fs = std::filesystem;
 using namespace siren::import;
 
@@ -113,6 +119,13 @@ namespace
 
 int main( int argc, char **argv )
 {
+#ifdef _WIN32
+    // FBX names are UTF-8 (e.g. Japanese material names). The Windows console assumes an
+    // older code page by default and prints them as garbage, so switch it to UTF-8.
+    // This only affects printing; the names written to the .mesh were already correct.
+    SetConsoleOutputCP( CP_UTF8 );
+#endif
+
     Args args;
     if( !parseArgs( argc, argv, args ) )
     {
