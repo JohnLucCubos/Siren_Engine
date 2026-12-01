@@ -48,7 +48,8 @@ namespace siren
         void run( const FrameCallback &onFrame );
         void requestQuit() { mQuit = true; }
 
-        /// Adds a folder of assets (.mesh files for now) that spawnMesh() can load from.
+        /// Adds a folder of assets (.mesh, .material.json and textures, as written by
+        /// siren-import) that spawnMesh() can load from.
         void addAssetFolder( const std::string &path );
 
         /// Loads a mesh from an asset folder (e.g. "crate.mesh") and places it in the world.
@@ -73,6 +74,7 @@ namespace siren
         bool         mQuit = false;
         bool         mMinimized = false;
         bool         mShowDebugPanel = true;
+        int          mAssetFolderCount = 0;
 
         SDL_Window          *mWindow = nullptr;
         Ogre::Root          *mRoot = nullptr;

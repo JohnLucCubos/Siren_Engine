@@ -194,14 +194,18 @@ namespace siren
 
     void Engine::addAssetFolder( const std::string &path )
     {
-        // Ogre finds resources by file name through "resource groups". We put every asset
-        // folder in the default group, so a mesh is found by name wherever it lives.
+        // Ogre finds resources by file name through "resource groups". Each asset folder gets
+        // its own group, because initialising a group is what parses its *.material.json
+        // files, and a group is only initialised once: a folder added later to an already
+        // initialised group would have its materials ignored. Meshes and textures are still
+        // found by name across all groups (spawnMesh uses AUTODETECT).
         Ogre::ResourceGroupManager &resources = Ogre::ResourceGroupManager::getSingleton();
-        resources.addResourceLocation( path, "FileSystem",
-                                       Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME );
-        resources.initialiseResourceGroup( Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME,
-                                           true );
-        spdlog::info( "Asset folder added: {}", path );
+        const std::string group = "Siren/Assets/" + std::to_string( mAssetFolderCount++ );
+        resources.createResourceGroup( group );
+        resources.addResourceLocation( path, "FileSystem", group );
+        // true = parse with the "C" locale, so 0.5 isn't read as 0 on PCs that use ',' for decimals.
+        resources.initialiseResourceGroup( group, true );
+        spdlog::info( "Asset folder added: {} (resource group {})", path, group );
     }
 
     void Engine::spawnMesh( const std::string &meshName, float x, float y, float z )

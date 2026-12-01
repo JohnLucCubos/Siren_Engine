@@ -2,10 +2,14 @@
 
 #include <ufbx.h>
 
+#include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <stdexcept>
+
+namespace fs = std::filesystem;
 
 namespace siren::import
 {
@@ -44,17 +48,20 @@ namespace siren::import
             return ScenePtr( scene );
         }
 
-        std::string materialName( const ufbx_node &node, const ufbx_mesh &mesh,
-                                  uint32_t partIndex, const std::string &prefix )
+        const ufbx_material *findMaterial( const ufbx_node &node, const ufbx_mesh &mesh,
+                                           uint32_t partIndex )
         {
             // A mesh can be instanced by several nodes with different materials, so the
             // node's list wins over the mesh's list (see the NOTE in ufbx.h).
-            const ufbx_material *material = nullptr;
             if( partIndex < node.materials.count )
-                material = node.materials.data[partIndex];
-            else if( partIndex < mesh.materials.count )
-                material = mesh.materials.data[partIndex];
+                return node.materials.data[partIndex];
+            if( partIndex < mesh.materials.count )
+                return mesh.materials.data[partIndex];
+            return nullptr;
+        }
 
+        std::string materialName( const ufbx_material *material, const std::string &prefix )
+        {
             std::string name = material && material->name.length > 0
                                    ? std::string( material->name.data, material->name.length )
                                    : std::string( "Default" );
@@ -62,11 +69,95 @@ namespace siren::import
         }
 
         float toFloat( ufbx_real value ) { return static_cast<float>( value ); }
+
+        std::string toString( const ufbx_string &s ) { return std::string( s.data, s.length ); }
+
+        /// Finds the image file behind an FBX texture. FBX files store the path the artist's
+        /// PC used, which is often absolute and wrong on another PC, plus a path relative to
+        /// the FBX. We try both, then the bare file name next to the FBX.
+        TextureRef resolveTexture( const ufbx_texture *texture, const fs::path &fbxFolder )
+        {
+            TextureRef ref;
+            if( !texture )
+                return ref;
+            // Layered/procedural textures wrap one or more file textures; use the first.
+            if( texture->type != UFBX_TEXTURE_FILE && texture->file_textures.count > 0 )
+                texture = texture->file_textures.data[0];
+
+            std::string relative = toString( texture->relative_filename );
+            std::string absolute = toString( texture->absolute_filename );
+#ifndef _WIN32
+            // Paths written on Windows use '\'. Only matters when testing on Linux.
+            for( std::string *s : { &relative, &absolute } )
+                std::replace( s->begin(), s->end(), '\\', '/' );
+#endif
+            const fs::path fileName = fs::path( !relative.empty() ? relative : absolute ).filename();
+            ref.fileName = fileName.string();
+            if( ref.fileName.empty() )
+                return ref;
+
+            if( texture->content.size > 0 )
+            {
+                const auto *bytes = static_cast<const unsigned char *>( texture->content.data );
+                ref.embedded.assign( bytes, bytes + texture->content.size );
+                return ref;
+            }
+
+            std::error_code ec;
+            for( const fs::path &candidate :
+                 { fs::path( absolute ), fbxFolder / relative, fbxFolder / fileName } )
+            {
+                if( !candidate.empty() && fs::is_regular_file( candidate, ec ) )
+                {
+                    ref.sourcePath = candidate.string();
+                    break;
+                }
+            }
+            return ref;
+        }
+
+        /// Reads ufbx's PBR view of a material. ufbx maps the classic FBX properties
+        /// (DiffuseColor, Shininess, ...) and the modern ones onto the same pbr fields.
+        ImportedMaterial readMaterial( const ufbx_material *material, const std::string &name,
+                                       const fs::path &fbxFolder )
+        {
+            ImportedMaterial out;
+            out.name = name;
+            if( !material )
+                return out;
+
+            const auto &pbr = material->pbr;
+            out.baseColorMap = resolveTexture( pbr.base_color.texture, fbxFolder );
+            out.normalMap = resolveTexture( pbr.normal_map.texture, fbxFolder );
+            out.roughnessMap = resolveTexture( pbr.roughness.texture, fbxFolder );
+            out.metalnessMap = resolveTexture( pbr.metalness.texture, fbxFolder );
+
+            const float factor = pbr.base_factor.has_value ? toFloat( pbr.base_factor.value_real ) : 1.0f;
+            if( out.baseColorMap.valid() )
+            {
+                // The colour is multiplied by the texture. Exporters often leave a grey
+                // DiffuseColor (Blender writes 0.8) next to a texture, which would darken it,
+                // so with a texture we only keep the factor.
+                out.baseColor[0] = out.baseColor[1] = out.baseColor[2] = factor;
+            }
+            else if( pbr.base_color.has_value )
+            {
+                for( int i = 0; i < 3; ++i )
+                    out.baseColor[i] = toFloat( pbr.base_color.value_vec3.v[i] ) * factor;
+            }
+            if( pbr.roughness.has_value )
+                out.roughness = toFloat( pbr.roughness.value_real );
+            if( pbr.metalness.has_value )
+                out.metalness = toFloat( pbr.metalness.value_real );
+            return out;
+        }
     }  // namespace
 
     ImportedMesh loadFbx( const std::string &path, const LoadOptions &options )
     {
         ScenePtr scene = openScene( path );
+        const fs::path fbxFolder = fs::absolute( fs::path( path ) ).parent_path();
+        std::map<std::string, ImportedMaterial> materials;
 
         // Triangles are grouped by material name, across all nodes. One submesh per
         // material means one draw call per material, however many objects the file has.
@@ -98,8 +189,11 @@ namespace siren::import
             {
                 if( part.num_triangles == 0 )
                     continue;
-                std::vector<Vertex> &out = trianglesByMaterial[materialName(
-                    *node, mesh, part.index, options.materialPrefix )];
+                const ufbx_material *fbxMaterial = findMaterial( *node, mesh, part.index );
+                const std::string    name = materialName( fbxMaterial, options.materialPrefix );
+                if( !materials.contains( name ) )
+                    materials[name] = readMaterial( fbxMaterial, name, fbxFolder );
+                std::vector<Vertex> &out = trianglesByMaterial[name];
 
                 for( uint32_t faceIndex : part.face_indices )
                 {
@@ -164,6 +258,8 @@ namespace siren::import
             sub.vertices = std::move( vertices );
             result.subMeshes.push_back( std::move( sub ) );
         }
+        for( auto &[name, material] : materials )
+            result.materials.push_back( std::move( material ) );
         return result;
     }
 }  // namespace siren::import
