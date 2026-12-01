@@ -15,6 +15,7 @@
 #   OgreNext::HlmsUnlit   imported shared library (unlit material system, used by ImGui)
 #   OgreNext_VULKAN_DLL_DEBUG / _RELEASE   Vulkan render system plugin DLL (loaded at runtime)
 #   OgreNext_MEDIA_DIR    folder that holds the Hlms shader templates
+#   OgreNext_MESHTOOL     OgreMeshTool.exe (turns .mesh.xml into binary .mesh), if it was built
 
 set(OGRE_NEXT_DIR "$ENV{OGRE_NEXT_DIR}" CACHE PATH "Ogre-Next source checkout (contains build/sdk)")
 set(_ogre_sdk "${OGRE_NEXT_DIR}/build/sdk")
@@ -73,6 +74,13 @@ if(OgreNext_INCLUDE_DIR)
         PATHS "${_ogre_sdk}/bin/Debug" NO_DEFAULT_PATH)
     find_file(OgreNext_VULKAN_DLL_RELEASE NAMES RenderSystem_Vulkan.dll
         PATHS "${_ogre_sdk}/bin/Release" NO_DEFAULT_PATH)
+
+    # OgreMeshTool is built by default (OGRE_BUILD_TOOLS). Prefer Release: it is a tool, not
+    # something we debug, and it runs much faster. It needs plugins_tools.cfg next to it.
+    find_program(OgreNext_MESHTOOL NAMES OgreMeshTool OgreMeshTool_d
+        PATHS "${_ogre_sdk}/bin/Release" "${OGRE_NEXT_DIR}/build/bin/Release"
+              "${_ogre_sdk}/bin/Debug" "${OGRE_NEXT_DIR}/build/bin/Debug"
+        NO_DEFAULT_PATH)
 endif()
 
 include(FindPackageHandleStandardArgs)
