@@ -1,5 +1,6 @@
 #include "siren/Engine.h"
 
+#include "FreeCamera.h"
 #include "ImGuiRenderer.h"
 
 #include <Compositor/OgreCompositorManager2.h>
@@ -50,6 +51,7 @@ namespace siren
     {
         // Tear down in reverse order of creation. ImGui's renderer owns Ogre objects,
         // so it must go before Ogre::Root.
+        mFreeCamera.reset();
         mImGuiRenderer.reset();
         if( ImGui::GetCurrentContext() )
         {
@@ -126,6 +128,8 @@ namespace siren
                                   true );
 
         initScene();
+        if( mConfig.freeCamera )
+            mFreeCamera = std::make_unique<FreeCamera>( mCamera );
     }
 
     namespace
@@ -317,6 +321,8 @@ namespace siren
 
             ImGui_ImplSDL3_NewFrame();
             ImGui::NewFrame();
+            if( mFreeCamera )
+                mFreeCamera->update( dt, mInput, mWindow );
             if( mShowDebugPanel )
                 drawDebugPanel( dt );
             if( onFrame )
@@ -338,6 +344,14 @@ namespace siren
             ImGui::Text( "FPS: %.1f (%.2f ms avg)", io.Framerate, 1000.0f / io.Framerate );
             ImGui::Text( "Last frame: %.2f ms", dt * 1000.0f );
             ImGui::Text( "Gamepad: %s", mInput.hasGamepad() ? "connected" : "none" );
+            if( mFreeCamera )
+            {
+                const Ogre::Vector3 &p = mCamera->getPosition();
+                ImGui::Separator();
+                ImGui::Text( "Camera: %.2f %.2f %.2f   speed %.2f m/s", p.x, p.y, p.z, mFreeCamera->speed() );
+                ImGui::TextDisabled( "Hold right mouse: look   WASD: move   Q/E: down/up" );
+                ImGui::TextDisabled( "Shift: 4x faster   Wheel (while looking): speed" );
+            }
         }
         ImGui::End();
     }

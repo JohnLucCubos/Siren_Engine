@@ -27,6 +27,8 @@ namespace siren
         bool  isMouseButtonDown( Uint8 button ) const;  ///< SDL_BUTTON_LEFT, ...
         float mouseDeltaX() const { return mMouseDeltaX; }
         float mouseDeltaY() const { return mMouseDeltaY; }
+        /// Mouse wheel notches this frame: positive = away from you (scroll up).
+        float mouseWheel() const { return mMouseWheel; }
 
         bool hasGamepad() const { return mGamepad != nullptr; }
         /// Stick and trigger axes in [-1, 1] (triggers in [0, 1]). 0 when no gamepad.
@@ -39,6 +41,7 @@ namespace siren
         Uint32                               mMouseButtons = 0;  ///< bit mask, SDL_BUTTON_MASK(n)
         float                                mMouseDeltaX = 0.0f;
         float                                mMouseDeltaY = 0.0f;
+        float                                mMouseWheel = 0.0f;
         SDL_Gamepad                         *mGamepad = nullptr;  ///< first connected pad only
     };
 }  // namespace siren

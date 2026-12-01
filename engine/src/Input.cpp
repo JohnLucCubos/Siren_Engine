@@ -17,6 +17,7 @@ namespace siren
         mPrevKeys = mKeys;
         mMouseDeltaX = 0.0f;
         mMouseDeltaY = 0.0f;
+        mMouseWheel = 0.0f;
     }
 
     void Input::handleEvent( const SDL_Event &event )
@@ -38,6 +39,9 @@ namespace siren
         case SDL_EVENT_MOUSE_MOTION:
             mMouseDeltaX += event.motion.xrel;
             mMouseDeltaY += event.motion.yrel;
+            break;
+        case SDL_EVENT_MOUSE_WHEEL:
+            mMouseWheel += event.wheel.y;
             break;
 
         case SDL_EVENT_GAMEPAD_ADDED:
