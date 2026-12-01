@@ -7,11 +7,13 @@
 //   2. we write <name>.mesh.xml      (OgreXmlWriter.cpp)
 //   3. OgreMeshTool turns it into <name>.mesh, adding tangents and packing it for the GPU
 //   4. the XML is deleted unless --keep-xml is passed (handy for checking what we wrote)
+//   5. we write <name>.material.json and copy its textures next to it (MaterialWriter.cpp)
 //
 // Why offline: parsing FBX is slow and FBX files are big. The game only ever loads the small,
 // GPU-ready .mesh, and the FBX code never ships inside the game.
 
 #include "FbxLoader.h"
+#include "MaterialWriter.h"
 #include "OgreXmlWriter.h"
 
 #include <cstdio>
@@ -163,6 +165,7 @@ int main( int argc, char **argv )
             fs::remove( xmlPath );
 
         std::printf( "Wrote %s\n", meshPath.string().c_str() );
+        writeMaterials( mesh, args.name, outDir );
         return 0;
     }
     catch( const std::exception &e )

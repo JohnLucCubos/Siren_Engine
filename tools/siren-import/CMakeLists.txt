@@ -7,6 +7,8 @@ add_executable(siren_import
     FbxLoader.cpp
     OgreXmlWriter.h
     OgreXmlWriter.cpp
+    MaterialWriter.h
+    MaterialWriter.cpp
 )
 set_target_properties(siren_import PROPERTIES OUTPUT_NAME siren-import)
 target_link_libraries(siren_import PRIVATE ufbx)

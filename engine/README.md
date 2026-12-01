@@ -38,11 +38,12 @@ engine.run( [&]( float dt ) {
 - **HLMS PBS for every 3D mesh.** Metallic/roughness PBR, the same model Blender, Substance and Unreal use, so material values carry over between tools.
 - **Fallback material `Siren/Default`.** A plain grey non-metal. Any submesh whose material isn't loaded uses it instead of Ogre's default white, and the log says how many did.
 - **Lighting:** one directional sun (power PI, as in Ogre-Next's samples) plus hemisphere ambient (cool sky above, warm ground below). No shadows yet: they need a shadow node in the compositor.
-- **One resource group.** Every asset folder goes in Ogre's default group, so meshes are found by file name. Fine until two folders have files with the same name.
+- **One resource group per asset folder.** Initialising a group is what parses its `*.material.json`, and a group is only initialised once, so each folder gets its own. Meshes and textures are still found by file name across all groups, which is why siren-import prefixes texture names with the model name.
+- **Materials come from `<model>.material.json`**, written by siren-import in Ogre-Next's Hlms JSON format and parsed by Ogre itself. The fallback material only covers submeshes with no matching entry.
 
 ## Known limitations
 
 - ImGui clip rectangles are ignored, so content can spill out of a scrolled window.
 - ImGui uses the legacy font-atlas path (one texture, built once), not ImGui 1.92's dynamic textures.
-- No shadows, no environment map and no imported materials yet (M1 PR 2b).
+- No shadows and no environment map yet, so metals look flat.
 - Hlms shader templates are read from your Ogre-Next checkout (`SIREN_OGRE_MEDIA_DIR`), so the exe only runs on the machine that built it. Copying media next to the exe comes with the resource manager.
