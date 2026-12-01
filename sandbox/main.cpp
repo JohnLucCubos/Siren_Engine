@@ -1,5 +1,9 @@
 // Siren sandbox: the smallest app that runs the engine.
 // Shows the engine's debug panel plus a panel that echoes input, to check M0 works.
+//
+//   siren_sandbox.exe [mesh name...]
+// Loads each named mesh (e.g. ShioriN.mesh) from the repo's media/models folder, which is
+// where siren-import writes them. Several meshes are placed side by side, 2 m apart.
 
 #include <siren/Engine.h>
 
@@ -8,11 +12,16 @@
 
 #include <exception>
 
-int main( int, char ** )
+int main( int argc, char **argv )
 {
     try
     {
         siren::Engine engine( { .title = "Siren Sandbox" } );
+
+        if( argc > 1 )
+            engine.addAssetFolder( SIREN_SANDBOX_MODELS_DIR );
+        for( int i = 1; i < argc; ++i )
+            engine.spawnMesh( argv[i], 2.0f * static_cast<float>( i - 1 ), 0.0f, 0.0f );
 
         engine.run(
             [&engine]( float )

@@ -7,8 +7,17 @@
 #include <OgreArchiveManager.h>
 #include <OgreCamera.h>
 #include <OgreHlmsManager.h>
+#include <OgreHlmsPbs.h>
+#include <OgreHlmsPbsDatablock.h>
 #include <OgreHlmsUnlit.h>
+#include <OgreItem.h>
+#include <OgreLight.h>
+#include <OgreResourceGroupManager.h>
 #include <OgreRoot.h>
+#include <OgreSceneManager.h>
+#include <OgreSceneNode.h>
+#include <OgreSubItem.h>
+#include <OgreSubMesh2.h>
 #include <OgreStringConverter.h>
 #include <OgreWindow.h>
 
@@ -26,6 +35,7 @@ namespace siren
         const char *kVulkanPlugin = "RenderSystem_Vulkan" OGRE_BUILD_SUFFIX;
         const char *kVulkanRenderSystem = "Vulkan Rendering Subsystem";
         const char *kWorkspaceName = "Siren/MainWorkspace";
+        const char *kDefaultMaterial = "Siren/Default";
     }  // namespace
 
     Engine::Engine( const EngineConfig &config ) : mConfig( config )
@@ -101,8 +111,9 @@ namespace siren
 
         mSceneManager = mRoot->createSceneManager( Ogre::ST_GENERIC, 1u, "Siren/Scene" );
         mCamera = mSceneManager->createCamera( "Siren/MainCamera" );
-        mCamera->setPosition( Ogre::Vector3( 0, 2, 10 ) );
-        mCamera->lookAt( Ogre::Vector3( 0, 0, 0 ) );
+        // Roughly where you'd stand to look at a 1.7 m tall character placed at the origin.
+        mCamera->setPosition( Ogre::Vector3( 0, 1.2f, 3.5f ) );
+        mCamera->lookAt( Ogre::Vector3( 0, 0.9f, 0 ) );
         mCamera->setNearClipDistance( 0.1f );
         mCamera->setFarClipDistance( 1000.0f );
         mCamera->setAutoAspectRatio( true );
@@ -113,27 +124,121 @@ namespace siren
         compositor->createBasicWorkspaceDef( kWorkspaceName, Ogre::ColourValue( 0.08f, 0.09f, 0.12f ) );
         compositor->addWorkspace( mSceneManager, mRenderWindow->getTexture(), mCamera, kWorkspaceName,
                                   true );
+
+        initScene();
     }
+
+    namespace
+    {
+        // Each Hlms reads its shader templates from a main folder plus shared "library"
+        // folders. getDefaultPaths() names them; we load them from Ogre-Next's media folder.
+        template <typename THlms>
+        THlms *createHlms()
+        {
+            const Ogre::String    mediaRoot = Ogre::String( SIREN_OGRE_MEDIA_DIR ) + "/";
+            Ogre::ArchiveManager &archives = Ogre::ArchiveManager::getSingleton();
+
+            Ogre::String       mainFolder;
+            Ogre::StringVector libraryFolders;
+            THlms::getDefaultPaths( mainFolder, libraryFolders );
+
+            Ogre::Archive   *mainArchive = archives.load( mediaRoot + mainFolder, "FileSystem", true );
+            Ogre::ArchiveVec libraryArchives;
+            for( const Ogre::String &folder : libraryFolders )
+                libraryArchives.push_back( archives.load( mediaRoot + folder, "FileSystem", true ) );
+
+            return OGRE_NEW THlms( mainArchive, &libraryArchives );
+        }
+    }  // namespace
 
     void Engine::registerHlms()
     {
         // Hlms = Ogre-Next's material system. It builds shaders from template files that
-        // ship with Ogre-Next (Samples/Media/Hlms). M0 only needs Unlit (used by ImGui);
-        // PBS (lit 3D materials) gets added in M1.
-        const Ogre::String mediaRoot = Ogre::String( SIREN_OGRE_MEDIA_DIR ) + "/";
-        Ogre::ArchiveManager &archives = Ogre::ArchiveManager::getSingleton();
+        // ship with Ogre-Next (Samples/Media/Hlms).
+        //   Unlit: flat colour/texture, no lighting. Used by ImGui.
+        //   PBS:   physically based shading (metallic/roughness). Used by every 3D mesh.
+        Ogre::HlmsManager *hlmsManager = mRoot->getHlmsManager();
+        hlmsManager->registerHlms( createHlms<Ogre::HlmsUnlit>() );
+        hlmsManager->registerHlms( createHlms<Ogre::HlmsPbs>() );
+    }
 
-        Ogre::String      mainFolder;
-        Ogre::StringVector libraryFolders;
-        Ogre::HlmsUnlit::getDefaultPaths( mainFolder, libraryFolders );
+    void Engine::initScene()
+    {
+        // Fallback material: plain light grey, non-metal, medium rough. Until imported
+        // materials arrive (next PR), every mesh uses it, which also makes the lighting
+        // easy to judge on its own.
+        auto *pbs = static_cast<Ogre::HlmsPbs *>( mRoot->getHlmsManager()->getHlms( Ogre::HLMS_PBS ) );
+        auto *material = static_cast<Ogre::HlmsPbsDatablock *>(
+            pbs->createDatablock( kDefaultMaterial, kDefaultMaterial, Ogre::HlmsMacroblock(),
+                                  Ogre::HlmsBlendblock(), Ogre::HlmsParamVec() ) );
+        material->setWorkflow( Ogre::HlmsPbsDatablock::MetallicWorkflow );
+        material->setDiffuse( Ogre::Vector3( 0.8f, 0.8f, 0.8f ) );
+        material->setRoughness( 0.5f );
+        material->setMetalness( 0.0f );
 
-        Ogre::Archive    *mainArchive = archives.load( mediaRoot + mainFolder, "FileSystem", true );
-        Ogre::ArchiveVec libraryArchives;
-        for( const Ogre::String &folder : libraryFolders )
-            libraryArchives.push_back( archives.load( mediaRoot + folder, "FileSystem", true ) );
+        // Sun: one directional light from the upper front left. PBR lights are in physical
+        // units, and Ogre-Next's samples use a power of PI for a sunny-day look.
+        Ogre::Light *sun = mSceneManager->createLight();
+        Ogre::SceneNode *sunNode = mSceneManager->getRootSceneNode()->createChildSceneNode();
+        sunNode->attachObject( sun );
+        sun->setType( Ogre::Light::LT_DIRECTIONAL );
+        sun->setPowerScale( Ogre::Math::PI );
+        sun->setDirection( Ogre::Vector3( -1.0f, -1.0f, -1.0f ).normalisedCopy() );
 
-        auto *unlit = OGRE_NEW Ogre::HlmsUnlit( mainArchive, &libraryArchives );
-        mRoot->getHlmsManager()->registerHlms( unlit );
+        // Hemisphere ambient: a cool sky colour from above and a warm ground bounce from
+        // below, so the parts the sun doesn't reach aren't pitch black.
+        mSceneManager->setAmbientLight( Ogre::ColourValue( 0.3f, 0.5f, 0.7f ) * 0.1f,
+                                        Ogre::ColourValue( 0.6f, 0.45f, 0.3f ) * 0.065f,
+                                        -sun->getDirection() + Ogre::Vector3::UNIT_Y * 0.2f );
+    }
+
+    void Engine::addAssetFolder( const std::string &path )
+    {
+        // Ogre finds resources by file name through "resource groups". We put every asset
+        // folder in the default group, so a mesh is found by name wherever it lives.
+        Ogre::ResourceGroupManager &resources = Ogre::ResourceGroupManager::getSingleton();
+        resources.addResourceLocation( path, "FileSystem",
+                                       Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME );
+        resources.initialiseResourceGroup( Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME,
+                                           true );
+        spdlog::info( "Asset folder added: {}", path );
+    }
+
+    void Engine::spawnMesh( const std::string &meshName, float x, float y, float z )
+    {
+        // An Item is Ogre-Next's drawable instance of a v2 mesh. The mesh data is loaded once
+        // and shared; each Item adds a transform and per-instance material choices.
+        // SCENE_DYNAMIC: the object may move. Static objects are cheaper, but nothing in M1
+        // needs that yet.
+        // bUseMeshMat = false: don't let Ogre look the materials up itself. It would log a
+        // "Can't assign material" error for each one that isn't loaded; we pick them below.
+        Ogre::Item *item = mSceneManager->createItem(
+            meshName, Ogre::ResourceGroupManager::AUTODETECT_RESOURCE_GROUP_NAME, Ogre::SCENE_DYNAMIC,
+            false );
+
+        // Each submesh names a material. Use it if it's loaded, otherwise the fallback.
+        Ogre::HlmsManager *hlmsManager = mRoot->getHlmsManager();
+        size_t fallbackCount = 0;
+        for( size_t i = 0; i < item->getNumSubItems(); ++i )
+        {
+            Ogre::SubItem *subItem = item->getSubItem( i );
+            const Ogre::String &wanted = subItem->getSubMesh()->getMaterialName();
+            Ogre::HlmsDatablock *material = hlmsManager->getDatablockNoDefault( wanted );
+            if( !material )
+            {
+                material = hlmsManager->getDatablock( kDefaultMaterial );
+                ++fallbackCount;
+            }
+            subItem->setDatablock( material );
+        }
+
+        Ogre::SceneNode *node = mSceneManager->getRootSceneNode( Ogre::SCENE_DYNAMIC )
+                                    ->createChildSceneNode( Ogre::SCENE_DYNAMIC );
+        node->attachObject( item );
+        node->setPosition( x, y, z );
+
+        spdlog::info( "Spawned {} ({} submeshes, {} using the fallback material)", meshName,
+                      item->getNumSubItems(), fallbackCount );
     }
 
     void Engine::initImGui()
